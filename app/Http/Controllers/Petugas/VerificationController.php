@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Report;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\NotifikasiLaporan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -127,6 +128,7 @@ class VerificationController extends Controller
 
         $petugas = $this->validatedOfficer($request);
         $report->assignTo($petugas, $request->user());
+        $this->afterAssignment($request, $report, $petugas, 'Menugaskan laporan ke '.$petugas->nama);
 
         return $this->redirectAfterAssignment($request, $report, 'Laporan ditugaskan ke '.$petugas->nama.'.');
     }
@@ -150,6 +152,7 @@ class VerificationController extends Controller
         }
 
         $report->assignTo($petugas, $request->user(), $request->input('alasan'));
+        $this->afterAssignment($request, $report, $petugas, 'Mengalihkan penugasan laporan ke '.$petugas->nama);
 
         return $this->redirectAfterAssignment($request, $report, 'Penugasan dialihkan ke '.$petugas->nama.'.');
     }
@@ -180,9 +183,25 @@ class VerificationController extends Controller
             return back()->with('error', 'Laporan belum ditugaskan ke petugas mana pun.');
         }
 
+        $previous = $report->petugas;
         $report->revokeAssignment($request->user());
 
+        AuditLogger::record('Mencabut penugasan laporan dari '.$previous->nama, 'penugasan', $report->kode_tiket);
+
         return redirect()->route('petugas.laporan.show', $report)->with('success', 'Penugasan dicabut. Laporan kembali ke antrean bersama.');
+    }
+
+    /**
+     * Mencatat audit log penugasan dan memberi tahu petugas yang ditugaskan.
+     * Alasan pengalihan tidak ditulis ke audit log; cukup tersimpan di riwayat penugasan.
+     */
+    private function afterAssignment(Request $request, Report $report, User $petugas, string $aksi): void
+    {
+        AuditLogger::record($aksi, 'penugasan', $report->kode_tiket);
+
+        if (! $petugas->is($request->user())) {
+            NotifikasiLaporan::penugasan($report, $petugas);
+        }
     }
 
     private function validatedOfficer(Request $request, bool $requireReason = false): User
