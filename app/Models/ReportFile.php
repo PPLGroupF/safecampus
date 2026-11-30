@@ -52,6 +52,24 @@ class ReportFile extends Model
         return $query->where('report_id', $report->id)->oldest()->oldest('id');
     }
 
+    /**
+     * Pelapor boleh menambah bukti sebelum laporan diverifikasi (Diajukan),
+     * atau saat petugas meminta informasi tambahan (Perlu Informasi).
+     */
+    public static function canUploadFor(Report $report): bool
+    {
+        return in_array($report->status, [Report::STATUS_DIAJUKAN, Report::STATUS_PERLU_INFORMASI], true);
+    }
+
+    /**
+     * Bukti yang sudah ada hanya boleh diganti atau dihapus sebelum laporan mulai diverifikasi,
+     * supaya bukti yang sedang diperiksa petugas tidak berubah.
+     */
+    public static function canModifyFor(Report $report): bool
+    {
+        return $report->status === Report::STATUS_DIAJUKAN;
+    }
+
     public function isImage(): bool
     {
         return str_starts_with($this->mime, 'image/');
