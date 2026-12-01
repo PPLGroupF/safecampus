@@ -39,10 +39,19 @@ def test_perubahan_status_memunculkan_notifikasi_untuk_pelapor(driver, base_url)
 
 
 def test_tandai_semua_dibaca_dan_filter_belum_dibaca(driver, base_url):
-    # Data contoh (seeder) sudah membuat notifikasi perubahan status untuk akun Aisyah.
+    # Tes membuat notifikasinya sendiri supaya tidak bergantung pada data seeder
+    # (notifikasi seeder bisa sudah terbaca oleh tes lain atau oleh run sebelumnya).
+    login(driver, base_url, AKUN["aisyah"])
+    kode = buat_laporan(driver, base_url)
+
+    login(driver, base_url, AKUN["petugas"])
+    buka_laporan_petugas(driver, base_url, kode)
+    terima_laporan(driver)
+
     login(driver, base_url, AKUN["aisyah"])
     buka(driver, base_url, "/notifikasi")
-    lihat(driver, "Status laporan diperbarui", "notification-list")
+    lihat(driver, kode, "notification-list")
+    assert ada(driver, "notification-count")
     klik_dan_tunggu(driver, "read-all")
     lihat(driver, "Semua notifikasi ditandai sudah dibaca.")
     assert not ada(driver, "notification-count")
