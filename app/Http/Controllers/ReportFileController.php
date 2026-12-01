@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Report;
 use App\Models\ReportFile;
+use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -20,6 +21,10 @@ class ReportFileController extends Controller
     {
         $this->ensureOwner($request, $report);
 
+        if (! ReportFile::canUploadFor($report)) {
+            return $this->back($report)->with('error', 'Bukti hanya dapat ditambahkan saat laporan berstatus Diajukan atau Perlu Informasi.');
+        }
+
         if (ReportFile::where('report_id', $report->id)->count() >= ReportFile::MAX_FILES) {
             return $this->back($report)->with('error', 'Maksimal '.ReportFile::MAX_FILES.' file bukti untuk setiap laporan.');
         }
@@ -30,6 +35,8 @@ class ReportFileController extends Controller
             'report_id' => $report->id,
             'uploaded_by' => $request->user()->id,
         ]);
+        // Aksi pelapor dicatat tanpa akun (anonymous) dan tanpa nama file.
+        AuditLogger::record('Mengunggah bukti laporan', 'bukti', $report->kode_tiket, anonymous: true);
 
         return $this->back($report)->with('success', 'Bukti berhasil diunggah.');
     }
@@ -41,12 +48,14 @@ class ReportFileController extends Controller
     {
         $report = $file->report;
         $this->ensureOwner($request, $report);
+        $this->ensureModifiable($report);
 
         $upload = $this->validatedFile($request);
         $old = $file->path;
 
         $file->update($this->storeFile($report, $upload));
         Storage::disk('bukti')->delete($old);
+        AuditLogger::record('Mengganti bukti laporan', 'bukti', $report->kode_tiket, anonymous: true);
 
         return $this->back($report)->with('success', 'Bukti berhasil diganti.');
     }
@@ -55,9 +64,11 @@ class ReportFileController extends Controller
     {
         $report = $file->report;
         $this->ensureOwner($request, $report);
+        $this->ensureModifiable($report);
 
         Storage::disk('bukti')->delete($file->path);
         $file->delete();
+        AuditLogger::record('Menghapus bukti laporan', 'bukti', $report->kode_tiket, anonymous: true);
 
         return $this->back($report)->with('success', 'Bukti berhasil dihapus.');
     }
@@ -119,6 +130,14 @@ class ReportFileController extends Controller
     private function ensureOwner(Request $request, Report $report): void
     {
         abort_unless($report->user_id === $request->user()->id, 404);
+    }
+
+    private function ensureModifiable(Report $report): void
+    {
+        if (! ReportFile::canModifyFor($report)) {
+            abort(redirect()->to(route('laporan.show', $report).'#bukti')
+                ->with('error', 'Bukti tidak dapat diganti atau dihapus karena laporan sudah diverifikasi petugas.'));
+        }
     }
 
     private function back(Report $report): RedirectResponse
