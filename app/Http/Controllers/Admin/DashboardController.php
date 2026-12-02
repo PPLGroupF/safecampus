@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Report;
 use App\Models\Unit;
+use App\Support\SmallGroupSuppression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -54,7 +55,11 @@ class DashboardController extends Controller
                 ->except(Report::STATUS_DIBATALKAN)
                 ->map(fn ($status, $key) => ['label' => $status['label'], 'jumlah' => (int) ($perStatus[$key] ?? 0), 'disembunyikan' => false])
                 ->values()->all(),
-            'per_kategori' => $this->groupCounts($base(), 'category_id', Category::pluck('nama_kategori', 'id')->all()),
+            // Kelompok kecil (< 5 laporan) disembunyikan agar pelapor tidak bisa dikenali.
+            'per_kategori' => SmallGroupSuppression::apply(
+                $this->groupCounts($base(), 'category_id', Category::pluck('nama_kategori', 'id')->all()),
+                self::MIN_GROUP_SIZE,
+            ),
             'per_unit' => $this->groupCounts($base(), 'unit_id', Unit::pluck('nama_unit', 'id')->all(), 'Tanpa unit'),
             'per_bulan' => $this->monthlyCounts($base()),
         ];
