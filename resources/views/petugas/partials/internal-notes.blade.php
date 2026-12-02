@@ -8,6 +8,11 @@
     @endphp
 
     <x-card title="Catatan Internal" subtitle="Catatan kerja tim Satgas untuk laporan ini." id="catatan-internal" dusk="internal-notes">
+        <div class="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800" dusk="note-warning">
+            <x-icon name="lock" class="mt-0.5 h-4 w-4 shrink-0" />
+            <span>Catatan internal tidak terlihat oleh pelapor dan admin. Jangan menyalin catatan ini ke kolom yang dapat dibaca pelapor.</span>
+        </div>
+
         <form method="POST" action="{{ route('petugas.catatan.store', $report) }}" class="space-y-2">
             @csrf
             <textarea name="isi" rows="3" maxlength="2000" class="sc-input" placeholder="Tulis catatan internal..." dusk="note-input">{{ old('isi') }}</textarea>
