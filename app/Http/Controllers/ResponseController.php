@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Report;
 use App\Models\Response;
-use App\Services\AuditLogger;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -41,13 +41,50 @@ class ResponseController extends Controller
         return $this->back($report)->with('success', 'Tanggapan terkirim ke petugas Satgas.');
     }
 
+    /**
+     * Petugas membalas tanggapan pelapor. Balasan disimpan sebagai tanggapan baru dengan parent_id,
+     * dan tanggapan pelapor yang dibalas otomatis dianggap sudah dibaca.
+     */
+    public function reply(Request $request, Response $response): RedirectResponse
+    {
+        $report = $response->report;
+        abort_unless($this->canReply($response, $request->user()), 404);
+
+        if (! Response::isOpenFor($report)) {
+            return redirect()->route('petugas.laporan.show', $report)->with('error', 'Laporan ini tidak lagi menerima tanggapan.');
+        }
+
+        $data = $request->validateWithBag('reply'.$response->id, [
+            'pesan' => ['required', 'string', 'min:5', 'max:2000'],
+        ], [
+            'pesan.required' => 'Isi balasan wajib diisi.',
+            'pesan.min' => 'Isi balasan minimal 5 karakter.',
+        ]);
+
+        Response::create([
+            'report_id' => $report->id,
+            'user_id' => $request->user()->id,
+            'parent_id' => $response->id,
+            'pesan' => $data['pesan'],
+        ]);
+
+        $response->dibaca_at ??= now();
+        $response->save();
+
+        return redirect()->to(route('petugas.laporan.show', $report).'#tanggapan')->with('success', 'Balasan terkirim ke pelapor.');
+    }
+
+    /**
+     * Balasan hanya untuk tanggapan pelapor (bukan balasan lain), oleh petugas yang boleh membuka laporannya.
+     */
+    private function canReply(Response $response, User $petugas): bool
+    {
+        return ! $response->isReply() && $response->report->isVisibleToPetugas($petugas);
+    }
+
     public function update(Request $request, Response $response): RedirectResponse
     {
         $this->ensureAuthor($request, $response);
-
-        if ($response->isRead()) {
-            return $this->lockedResponse($response);
-        }
 
         $response->update($this->validated($request, $response));
 
@@ -57,10 +94,6 @@ class ResponseController extends Controller
     public function destroy(Request $request, Response $response): RedirectResponse
     {
         $this->ensureAuthor($request, $response);
-
-        if ($response->isRead()) {
-            return $this->lockedResponse($response);
-        }
 
         $report = $response->report;
         $response->delete();
@@ -92,17 +125,6 @@ class ResponseController extends Controller
     private function ensureAuthor(Request $request, Response $response): void
     {
         abort_unless(! $response->isReply() && $response->user_id === $request->user()->id, 404);
-    }
-
-    /**
-     * Tanggapan yang sudah dibaca petugas tidak boleh diubah atau dihapus.
-     * Percobaannya dicatat di audit log sebagai aksi gagal (tanpa akun pelapor).
-     */
-    private function lockedResponse(Response $response): RedirectResponse
-    {
-        AuditLogger::record('Mencoba mengubah tanggapan yang sudah dibaca', 'tanggapan', $response->report->kode_tiket, 'gagal', anonymous: true);
-
-        return $this->back($response->report)->with('error', 'Tanggapan sudah dibaca petugas sehingga tidak dapat diubah atau dihapus.');
     }
 
     private function back(Report $report): RedirectResponse
