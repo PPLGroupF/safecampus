@@ -68,9 +68,23 @@ class Response extends Model
         return in_array($report->status, self::OPEN_STATUSES, true);
     }
 
+    /**
+     * Tanggapan dianggap sudah dibaca petugas jika:
+     * - petugas sudah membalasnya, atau
+     * - petugas mengubah status laporan setelah tanggapan dikirim.
+     * Setelah dibaca, pelapor tidak dapat lagi mengubah atau menghapusnya.
+     */
     public function isRead(): bool
     {
-        return $this->dibaca_at !== null;
+        if ($this->dibaca_at !== null || $this->replies()->exists()) {
+            return true;
+        }
+
+        return ReportStatus::query()
+            ->where('report_id', $this->report_id)
+            ->whereNotNull('diubah_oleh')
+            ->where('created_at', '>', $this->created_at)
+            ->exists();
     }
 
     public function isReply(): bool

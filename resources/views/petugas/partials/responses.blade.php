@@ -16,6 +16,11 @@
                                     · {{ $response->created_at->translatedFormat('d M Y, H:i') }}
                                     @if ($response->updated_at->gt($response->created_at))<span class="italic">(diubah)</span>@endif
                                 </div>
+                                @if ($response->isRead())
+                                    <x-badge color="green" dusk="response-status-{{ $response->id }}">Sudah dibaca</x-badge>
+                                @else
+                                    <x-badge color="amber" dusk="response-status-{{ $response->id }}">Belum dibaca</x-badge>
+                                @endif
                             </div>
                             <p class="mt-2 whitespace-pre-line text-sm text-gray-800" dusk="response-text-{{ $response->id }}">{{ $response->pesan }}</p>
                         </div>
