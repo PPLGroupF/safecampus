@@ -22,11 +22,14 @@ class InternalNoteController extends Controller
      */
     public function index(Request $request, Report $report): View
     {
+        $this->ensureCanAccess($request, $report);
+
         return view('petugas.notes.index', compact('report'));
     }
 
     public function store(Request $request, Report $report): RedirectResponse
     {
+        $this->ensureCanAccess($request, $report);
         $data = $this->validated($request);
 
         InternalNote::create([
@@ -40,6 +43,7 @@ class InternalNoteController extends Controller
 
     public function update(Request $request, InternalNote $note): RedirectResponse
     {
+        $this->ensureCanAccess($request, $note->report);
         $this->ensureOwner($request, $note);
 
         $note->update($this->validated($request, $note));
@@ -49,6 +53,7 @@ class InternalNoteController extends Controller
 
     public function destroy(Request $request, InternalNote $note): RedirectResponse
     {
+        $this->ensureCanAccess($request, $note->report);
         $this->ensureOwner($request, $note);
 
         $report = $note->report;
@@ -68,6 +73,16 @@ class InternalNoteController extends Controller
             'isi.required' => 'Isi catatan wajib diisi.',
             'isi.min' => 'Isi catatan minimal 3 karakter.',
         ]);
+    }
+
+    /**
+     * Rute ini hanya untuk peran petugas (pelapor dan admin ditolak 403 oleh middleware role).
+     * Petugas pun hanya boleh mencatat pada laporan yang boleh ia buka:
+     * laporan belum ditugaskan, atau ditugaskan kepadanya.
+     */
+    private function ensureCanAccess(Request $request, Report $report): void
+    {
+        abort_unless($report->isVisibleToPetugas($request->user()), 404);
     }
 
     /**
