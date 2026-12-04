@@ -60,7 +60,10 @@ class DashboardController extends Controller
                 $this->groupCounts($base(), 'category_id', Category::pluck('nama_kategori', 'id')->all()),
                 self::MIN_GROUP_SIZE,
             ),
-            'per_unit' => $this->groupCounts($base(), 'unit_id', Unit::pluck('nama_unit', 'id')->all(), 'Tanpa unit'),
+            'per_unit' => SmallGroupSuppression::apply(
+                $this->groupCounts($base(), 'unit_id', Unit::pluck('nama_unit', 'id')->all(), 'Tanpa unit'),
+                self::MIN_GROUP_SIZE,
+            ),
             'per_bulan' => $this->monthlyCounts($base()),
         ];
     }
