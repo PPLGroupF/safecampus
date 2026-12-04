@@ -3,6 +3,13 @@
 
     <x-page-header title="Keamanan Akun" :subtitle="$user->nama.' · '.$user->email" :back="route('admin.users.index')" />
 
+    @if ($user->is(auth()->user()))
+        <div class="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" dusk="own-account-warning">
+            <x-icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" />
+            Ini akun Anda sendiri. Untuk mengganti kata sandi, gunakan menu Profil.
+        </div>
+    @endif
+
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
             <x-card title="Reset Kata Sandi" subtitle="Gunakan saat pengguna lupa kata sandi atau akunnya diduga disalahgunakan.">
