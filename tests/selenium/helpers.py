@@ -7,6 +7,10 @@ ketika teks atau gaya tampilan berubah.
 """
 import time
 
+from selenium.common.exceptions import (
+    StaleElementReferenceException,
+    WebDriverException,
+)
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import Select, WebDriverWait
@@ -68,12 +72,39 @@ def klik(driver, name):
     tombol.click()
 
 
+def _sudah_stale(elemen):
+    """
+    Pengganti EC.staleness_of yang lebih tahan di CI.
+
+    True jika elemen sudah tidak ada di DOM (halaman sudah berpindah/reload).
+    Selain StaleElementReferenceException, Chrome kadang membalas
+    "Node with given id does not belong to the document" saat navigasi terjadi
+    di tengah pengecekan; itu juga berarti halaman sudah berpindah.
+    """
+    def kondisi(driver):
+        try:
+            elemen.is_enabled()
+            return False  # masih di halaman lama
+        except StaleElementReferenceException:
+            return True
+        except WebDriverException as e:
+            if "does not belong to the document" in str(e):
+                return True
+            raise
+    return kondisi
+
+
+def _tunggu_halaman_baru(driver, lama, timeout=15):
+    """Tunggu elemen <html> lama menjadi stale, lalu tunggu halaman baru selesai dimuat."""
+    tunggu(driver, timeout).until(_sudah_stale(lama))
+    tunggu(driver, timeout).until(lambda d: d.execute_script("return document.readyState") == "complete")
+
+
 def klik_dan_tunggu(driver, name, timeout=15):
     """Klik tombol yang mengirim form atau pindah halaman, lalu tunggu halaman baru selesai dimuat."""
     lama = driver.find_element(By.TAG_NAME, "html")
     klik(driver, name)
-    tunggu(driver, timeout).until(EC.staleness_of(lama))
-    tunggu(driver, timeout).until(lambda d: d.execute_script("return document.readyState") == "complete")
+    _tunggu_halaman_baru(driver, lama, timeout)
 
 
 def terima_konfirmasi(driver):
@@ -142,7 +173,7 @@ def buka_laporan_petugas(driver, base_url, kode):
     tombol = tunggu(driver).until(EC.element_to_be_clickable((By.CSS_SELECTOR, '[dusk^="open-"]')))
     lama = driver.find_element(By.TAG_NAME, "html")
     tombol.click()
-    tunggu(driver, 15).until(EC.staleness_of(lama))
+    _tunggu_halaman_baru(driver, lama)
     lihat(driver, kode, "ticket-code")
 
 
@@ -152,7 +183,7 @@ def buka_laporan_pelapor(driver, base_url, kode):
     tombol = tunggu(driver).until(EC.element_to_be_clickable((By.CSS_SELECTOR, '[dusk^="detail-"]')))
     lama = driver.find_element(By.TAG_NAME, "html")
     tombol.click()
-    tunggu(driver, 15).until(EC.staleness_of(lama))
+    _tunggu_halaman_baru(driver, lama)
     lihat(driver, kode, "ticket-code")
 
 
