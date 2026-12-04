@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Report;
 use App\Models\Response;
 use App\Models\User;
+use App\Services\AuditLogger;
+use App\Support\NotifikasiLaporan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -37,6 +39,10 @@ class ResponseController extends Controller
             'report_id' => $report->id,
             'user_id' => $request->user()->id,
         ]);
+
+        // Aksi pelapor dicatat tanpa akun (anonymous); isi tanggapan tidak pernah masuk log maupun notifikasi.
+        AuditLogger::record('Mengirim tanggapan', 'tanggapan', $report->kode_tiket, anonymous: true);
+        NotifikasiLaporan::tanggapanBaru($report);
 
         return $this->back($report)->with('success', 'Tanggapan terkirim ke petugas Satgas.');
     }
@@ -86,7 +92,12 @@ class ResponseController extends Controller
     {
         $this->ensureAuthor($request, $response);
 
+        if ($response->isRead()) {
+            return $this->lockedResponse($response);
+        }
+
         $response->update($this->validated($request, $response));
+        AuditLogger::record('Mengubah tanggapan', 'tanggapan', $response->report->kode_tiket, anonymous: true);
 
         return $this->back($response->report)->with('success', 'Tanggapan diperbarui.');
     }
@@ -95,8 +106,13 @@ class ResponseController extends Controller
     {
         $this->ensureAuthor($request, $response);
 
+        if ($response->isRead()) {
+            return $this->lockedResponse($response);
+        }
+
         $report = $response->report;
         $response->delete();
+        AuditLogger::record('Menghapus tanggapan', 'tanggapan', $report->kode_tiket, anonymous: true);
 
         return $this->back($report)->with('success', 'Tanggapan dihapus.');
     }
@@ -125,6 +141,17 @@ class ResponseController extends Controller
     private function ensureAuthor(Request $request, Response $response): void
     {
         abort_unless(! $response->isReply() && $response->user_id === $request->user()->id, 404);
+    }
+
+    /**
+     * Tanggapan yang sudah dibaca petugas tidak boleh diubah atau dihapus.
+     * Percobaannya dicatat di audit log sebagai aksi gagal (tanpa akun pelapor).
+     */
+    private function lockedResponse(Response $response): RedirectResponse
+    {
+        AuditLogger::record('Mencoba mengubah tanggapan yang sudah dibaca', 'tanggapan', $response->report->kode_tiket, 'gagal', anonymous: true);
+
+        return $this->back($response->report)->with('error', 'Tanggapan sudah dibaca petugas sehingga tidak dapat diubah atau dihapus.');
     }
 
     private function back(Report $report): RedirectResponse
