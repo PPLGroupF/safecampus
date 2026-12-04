@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Petugas;
 use App\Http\Controllers\Controller;
 use App\Models\InternalNote;
 use App\Models\Report;
+use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -37,6 +38,7 @@ class InternalNoteController extends Controller
             'user_id' => $request->user()->id,
             'isi' => $data['isi'],
         ]);
+        AuditLogger::record('Menambah catatan internal', 'catatan_internal', $report->kode_tiket);
 
         return $this->backToReport($report, 'Catatan internal ditambahkan.');
     }
@@ -47,6 +49,8 @@ class InternalNoteController extends Controller
         $this->ensureOwner($request, $note);
 
         $note->update($this->validated($request, $note));
+        // Isi catatan tidak pernah ditulis ke audit log.
+        AuditLogger::record('Mengubah catatan internal', 'catatan_internal', $note->report->kode_tiket);
 
         return $this->backToReport($note->report, 'Catatan internal diperbarui.');
     }
@@ -58,6 +62,7 @@ class InternalNoteController extends Controller
 
         $report = $note->report;
         $note->delete();
+        AuditLogger::record('Menghapus catatan internal', 'catatan_internal', $report->kode_tiket);
 
         return $this->backToReport($report, 'Catatan internal dihapus.');
     }
