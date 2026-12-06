@@ -77,6 +77,9 @@ class ResponseController extends Controller
         $response->dibaca_at ??= now();
         $response->save();
 
+        AuditLogger::record('Membalas tanggapan pelapor', 'tanggapan', $report->kode_tiket);
+        NotifikasiLaporan::balasanBaru($report);
+
         return redirect()->to(route('petugas.laporan.show', $report).'#tanggapan')->with('success', 'Balasan terkirim ke pelapor.');
     }
 
