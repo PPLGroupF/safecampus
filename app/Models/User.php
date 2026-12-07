@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 class User extends Authenticatable
 {
@@ -71,6 +72,19 @@ class User extends Authenticatable
     public function unreadNotificationCount(): int
     {
         return $this->notifikasi()->unread()->count();
+    }
+
+    /**
+     * Jumlah sesi login yang masih tersimpan untuk pengguna ini.
+     * Hanya akurat jika SESSION_DRIVER=database (lihat .env.example).
+     */
+    public function activeSessionCount(): int
+    {
+        if (config('session.driver') !== 'database') {
+            return 0;
+        }
+
+        return DB::table(config('session.table', 'sessions'))->where('user_id', $this->id)->count();
     }
 
     public function scopeActive(Builder $query): Builder
