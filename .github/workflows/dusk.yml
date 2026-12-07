@@ -40,6 +40,8 @@ jobs:
           php artisan key:generate
           cp .env .env.dusk.local
           touch database/dusk.sqlite
+          # Sesi memakai driver database, jadi tabel (termasuk sessions) harus sudah ada sebelum server dipakai.
+          php artisan migrate --force
 
       - name: Install ChromeDriver
         run: |

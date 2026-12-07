@@ -39,7 +39,14 @@
 
         <div class="space-y-6">
             <x-card title="Sesi Login">
-                <p class="text-sm text-gray-600">Keluarkan pengguna dari semua perangkat tanpa mengubah kata sandinya, misalnya saat perangkatnya hilang.</p>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-3xl font-bold text-gray-900" dusk="active-sessions">{{ $user->activeSessionCount() }}</span>
+                    <span class="text-sm text-gray-500">sesi aktif</span>
+                </div>
+                @if (config('session.driver') !== 'database')
+                    <p class="mt-2 text-xs text-amber-700">Jumlah sesi dan Paksa Keluar membutuhkan SESSION_DRIVER=database di file .env.</p>
+                @endif
+                <p class="mt-3 text-sm text-gray-600">Keluarkan pengguna dari semua perangkat tanpa mengubah kata sandinya, misalnya saat perangkatnya hilang.</p>
 
                 <form method="POST" action="{{ route('admin.users.force-logout', $user) }}" class="mt-4"
                       onsubmit="return confirm('Keluarkan {{ $user->nama }} dari semua perangkat?')">
