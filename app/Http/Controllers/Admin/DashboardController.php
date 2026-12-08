@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Dashboard agregat untuk admin. Hanya menampilkan jumlah, tidak pernah identitas pelapor atau isi laporan.
@@ -19,6 +20,9 @@ class DashboardController extends Controller
 {
     /** Batas minimum jumlah laporan agar sebuah kelompok boleh ditampilkan angkanya. */
     public const MIN_GROUP_SIZE = 5;
+
+    /** Kolom file rekap CSV (SAF-467). */
+    private const REKAP_HEADERS = ['Kategori', 'Total', 'Sedang diproses', 'Selesai', 'Ditolak'];
 
     public function index(Request $request): View
     {
@@ -66,6 +70,102 @@ class DashboardController extends Controller
             ),
             'per_bulan' => $this->monthlyCounts($base()),
         ];
+    }
+
+    /**
+     * Halaman ekspor rekap beserta pratinjau isi CSV.
+     */
+    public function rekap(Request $request): View
+    {
+        $periode = $this->validatedPeriod($request);
+
+        return view('admin.rekap.index', [
+            'periode' => $periode,
+            'headers' => self::REKAP_HEADERS,
+            'rows' => $this->rekapRows($periode),
+        ]);
+    }
+
+    /**
+     * Mengunduh rekap jumlah laporan per kategori sebagai file CSV.
+     * Pemisah kolom titik koma (;) agar langsung terbaca rapi di Excel berbahasa Indonesia.
+     */
+    public function exportCSV(Request $request): StreamedResponse
+    {
+        $periode = $this->validatedPeriod($request);
+        $rows = $this->rekapRows($periode);
+        $filename = 'rekap-laporan-safecampus-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($rows, $periode) {
+            $out = fopen('php://output', 'w');
+            // BOM UTF-8 supaya Excel membaca huruf dengan benar.
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Rekap Laporan SafeCampus'], ';');
+            fputcsv($out, ['Periode', ($periode['dari'] ?? 'awal').' s.d. '.($periode['sampai'] ?? now()->toDateString())], ';');
+            fputcsv($out, [], ';');
+            fputcsv($out, self::REKAP_HEADERS, ';');
+            foreach ($rows as $row) {
+                fputcsv($out, $row, ';');
+            }
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Baris rekap: satu baris per kategori, ditambah baris total.
+     *
+     * @return array<int, array<int, string>>
+     */
+    private function rekapRows(array $periode): array
+    {
+        $aktif = [Report::STATUS_DIAJUKAN, Report::STATUS_DALAM_VERIFIKASI, Report::STATUS_PERLU_INFORMASI, Report::STATUS_DALAM_PENANGANAN];
+        $labels = Category::pluck('nama_kategori', 'id');
+
+        $counts = $this->reportsInPeriod($periode['dari'], $periode['sampai'])
+            ->selectRaw('category_id, status, COUNT(*) as jumlah')
+            ->groupBy('category_id', 'status')
+            ->get()
+            ->groupBy('category_id');
+
+        $rows = $counts->map(function ($items, $categoryId) use ($labels, $aktif) {
+            $byStatus = $items->pluck('jumlah', 'status')->map(fn ($n) => (int) $n);
+
+            return [
+                'label' => $labels[$categoryId] ?? '-',
+                'total' => $byStatus->sum(),
+                'aktif' => $byStatus->only($aktif)->sum(),
+                'selesai' => $byStatus[Report::STATUS_SELESAI] ?? 0,
+                'ditolak' => $byStatus[Report::STATUS_DITOLAK] ?? 0,
+            ];
+        })->sortByDesc('total')->values();
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $rows->push([
+            'label' => 'Total',
+            'total' => $rows->sum('total'),
+            'aktif' => $rows->sum('aktif'),
+            'selesai' => $rows->sum('selesai'),
+            'ditolak' => $rows->sum('ditolak'),
+        ]);
+
+        return $rows->map(fn ($row) => [
+            $row['label'], (string) $row['total'], (string) $row['aktif'], (string) $row['selesai'], (string) $row['ditolak'],
+        ])->all();
+    }
+
+    private function validatedPeriod(Request $request): array
+    {
+        $periode = $request->validate([
+            'dari' => ['nullable', 'date'],
+            'sampai' => ['nullable', 'date', 'after_or_equal:dari'],
+        ], [
+            'sampai.after_or_equal' => 'Tanggal akhir harus sama dengan atau setelah tanggal awal.',
+        ]);
+
+        return ['dari' => $periode['dari'] ?? null, 'sampai' => $periode['sampai'] ?? null];
     }
 
     private function reportsInPeriod(?string $dari, ?string $sampai): Builder
