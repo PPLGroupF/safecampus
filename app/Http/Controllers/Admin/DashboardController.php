@@ -151,8 +151,12 @@ class DashboardController extends Controller
             'ditolak' => $rows->sum('ditolak'),
         ]);
 
+        // Setiap angka 1-4 ditulis "<5" (termasuk baris Total), sehingga angka yang disembunyikan
+        // tidak bisa dihitung balik dari selisih total.
+        $cell = fn (int $count) => SmallGroupSuppression::format($count, self::MIN_GROUP_SIZE);
+
         return $rows->map(fn ($row) => [
-            $row['label'], (string) $row['total'], (string) $row['aktif'], (string) $row['selesai'], (string) $row['ditolak'],
+            $row['label'], $cell($row['total']), $cell($row['aktif']), $cell($row['selesai']), $cell($row['ditolak']),
         ])->all();
     }
 
