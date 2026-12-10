@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Report;
 use App\Models\Unit;
+use App\Services\AuditLogger;
 use App\Support\SmallGroupSuppression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -95,6 +96,8 @@ class DashboardController extends Controller
         $periode = $this->validatedPeriod($request);
         $rows = $this->rekapRows($periode);
         $filename = 'rekap-laporan-safecampus-'.now()->format('Ymd-His').'.csv';
+
+        AuditLogger::record('Mengekspor rekap laporan (CSV)', 'rekap');
 
         return response()->streamDownload(function () use ($rows, $periode) {
             $out = fopen('php://output', 'w');
