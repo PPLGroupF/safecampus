@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Report;
 use App\Models\Unit;
+use App\Services\AuditLogger;
 use App\Support\SmallGroupSuppression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -96,6 +97,8 @@ class DashboardController extends Controller
         $rows = $this->rekapRows($periode);
         $filename = 'rekap-laporan-safecampus-'.now()->format('Ymd-His').'.csv';
 
+        AuditLogger::record('Mengekspor rekap laporan (CSV)', 'rekap');
+
         return response()->streamDownload(function () use ($rows, $periode) {
             $out = fopen('php://output', 'w');
             // BOM UTF-8 supaya Excel membaca huruf dengan benar.
@@ -151,8 +154,12 @@ class DashboardController extends Controller
             'ditolak' => $rows->sum('ditolak'),
         ]);
 
+        // Setiap angka 1-4 ditulis "<5" (termasuk baris Total), sehingga angka yang disembunyikan
+        // tidak bisa dihitung balik dari selisih total.
+        $cell = fn (int $count) => SmallGroupSuppression::format($count, self::MIN_GROUP_SIZE);
+
         return $rows->map(fn ($row) => [
-            $row['label'], (string) $row['total'], (string) $row['aktif'], (string) $row['selesai'], (string) $row['ditolak'],
+            $row['label'], $cell($row['total']), $cell($row['aktif']), $cell($row['selesai']), $cell($row['ditolak']),
         ])->all();
     }
 
