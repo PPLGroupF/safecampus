@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\InternalNote;
 use App\Models\Report;
 use App\Models\ReportAssignment;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Storage;
  *
  * - Laporan Selesai atau Ditolak yang sudah ditutup minimal 5 tahun dianonimkan.
  * - Laporan Dibatalkan yang berumur minimal 1 tahun (sejak dibatalkan) dihapus.
+ * - Audit log yang berumur minimal 5 tahun dihapus (SAF-496).
  *
  * Laporan yang dianonimkan tetap disimpan dengan kategori, unit, status, dan tanggalnya,
  * sehingga angka statistik dashboard tidak berubah.
@@ -29,6 +31,7 @@ class RetensiData
 {
     public const TAHUN_LAPORAN_DITUTUP = 5;
     public const TAHUN_LAPORAN_DIBATALKAN = 1;
+    public const TAHUN_AUDIT_LOG = 5;
 
     public const STATUS_DITUTUP = [Report::STATUS_SELESAI, Report::STATUS_DITOLAK];
 
@@ -38,7 +41,7 @@ class RetensiData
     /**
      * Menjalankan seluruh aturan retensi.
      *
-     * @return array{dianonimkan: int, dihapus: int}
+     * @return array{dianonimkan: int, dihapus: int, log_dihapus: int}
      */
     public function jalankan(?Carbon $sekarang = null): array
     {
@@ -56,7 +59,46 @@ class RetensiData
             $dihapus++;
         });
 
-        return ['dianonimkan' => $dianonimkan, 'dihapus' => $dihapus];
+        $logDihapus = $this->hapusAuditLogKedaluwarsa($sekarang);
+
+        $hasil = ['dianonimkan' => $dianonimkan, 'dihapus' => $dihapus, 'log_dihapus' => $logDihapus];
+        $this->catatAuditLog($hasil);
+
+        return $hasil;
+    }
+
+    /**
+     * Menghapus audit log yang berumur minimal 5 tahun.
+     *
+     * Model AuditLog menolak penghapusan satu per satu (log tidak boleh dihapus pengguna).
+     * Retensi adalah satu-satunya pengecualian, sehingga penghapusan dilakukan langsung
+     * lewat query oleh sistem, bukan lewat aplikasi.
+     */
+    public function hapusAuditLogKedaluwarsa(Carbon $sekarang): int
+    {
+        return AuditLog::query()
+            ->where('created_at', '<=', $sekarang->copy()->subYears(self::TAHUN_AUDIT_LOG))
+            ->toBase()
+            ->delete();
+    }
+
+    /**
+     * Setiap retensi yang mengubah data dicatat di audit log (modul Retensi Data),
+     * sehingga admin bisa menelusuri kapan dan berapa banyak data yang dihapus.
+     */
+    private function catatAuditLog(array $hasil): void
+    {
+        if (array_sum($hasil) === 0) {
+            return;
+        }
+
+        AuditLog::create([
+            'user_id' => null,
+            'peran' => null,
+            'aksi' => "Retensi data: {$hasil['dianonimkan']} laporan dianonimkan, {$hasil['dihapus']} laporan dibatalkan dihapus, {$hasil['log_dihapus']} audit log dihapus",
+            'modul' => 'retensi',
+            'status' => 'berhasil',
+        ]);
     }
 
     /** Laporan Selesai/Ditolak yang ditutup minimal 5 tahun lalu dan belum dianonimkan. */

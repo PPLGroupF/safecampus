@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 
 /**
- * Catatan aktivitas. Hanya boleh ditambah, tidak boleh diubah atau dihapus.
+ * Catatan aktivitas. Hanya boleh ditambah, tidak boleh diubah atau dihapus oleh pengguna.
+ * Pengecualian: log yang berumur minimal 5 tahun dihapus otomatis oleh retensi data (App\Services\RetensiData).
  * Tidak menyimpan isi laporan, kronologi, atau data sensitif lain.
  */
 class AuditLog extends Model
@@ -29,6 +30,7 @@ class AuditLog extends Model
         'bukti' => 'Bukti Laporan',
         'tanggapan' => 'Tanggapan',
         'rekap' => 'Rekap & Ekspor',
+        'retensi' => 'Retensi Data',
     ];
 
     protected $fillable = [
