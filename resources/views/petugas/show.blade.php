@@ -23,6 +23,13 @@
         </div>
     </div>
 
+    @if ($report->isAnonymized())
+        <div class="mb-6 flex items-start gap-3 rounded-lg bg-gray-100 p-4 text-sm text-gray-700" dusk="anonymized-notice">
+            <x-icon name="lock" class="mt-0.5 h-5 w-5 shrink-0 text-gray-500" />
+            <p>Laporan ini telah <strong>dianonimkan</strong> pada {{ $report->dianonimkan_at->translatedFormat('d M Y') }} sesuai kebijakan retensi data (5 tahun setelah kasus ditutup). Identitas pelapor, kronologi, keterangan terlapor, bukti, tanggapan, dan catatan sudah dihapus. Kategori, status, dan tanggal tetap disimpan untuk statistik.</p>
+        </div>
+    @endif
+
     @includeIf('petugas.partials.verification-actions')
 
     <div class="grid gap-6 lg:grid-cols-3">
