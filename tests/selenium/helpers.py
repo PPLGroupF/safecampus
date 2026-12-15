@@ -162,6 +162,7 @@ def buat_laporan(driver, base_url, mode="teridentifikasi", kronologi=KRONOLOGI, 
     isi(driver, "terlapor_keterangan", "Data dummy: teman satu kelas.")
     klik(driver, "next-step")
     klik(driver, "mode-" + mode)
+    klik(driver, "persetujuan-privasi")
     klik_dan_tunggu(driver, "submit-report")
     lihat(driver, "Laporan berhasil dikirim.")
     return el(driver, "ticket-code").text.strip()

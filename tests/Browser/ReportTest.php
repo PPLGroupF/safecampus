@@ -33,6 +33,7 @@ class ReportTest extends DuskTestCase
             ->type('@terlapor_keterangan', 'Teman satu kelas')
             ->click('@next-step')
             ->click('@mode-'.$mode)
+            ->check('@persetujuan-privasi')
             ->clickAndWaitForReload('@submit-report');
     }
 
