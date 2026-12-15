@@ -65,6 +65,9 @@
                                     @elseif ($log->peran === 'mahasiswa')
                                         <div class="font-medium text-gray-900">Pelapor (disamarkan)</div>
                                         <div class="text-xs text-gray-500">Mahasiswa</div>
+                                    @elseif ($log->modul === 'retensi')
+                                        <div class="font-medium text-gray-900">Sistem</div>
+                                        <div class="text-xs text-gray-500">Tugas otomatis</div>
                                     @else
                                         <span class="text-gray-400">Tidak dikenal</span>
                                     @endif
