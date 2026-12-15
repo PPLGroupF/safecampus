@@ -26,6 +26,7 @@ def _laporan_dengan_kategori(driver, base_url, kategori):
     isi(driver, "terlapor_keterangan", "Data dummy: teman satu kelas.")
     klik(driver, "next-step")
     klik(driver, "mode-teridentifikasi")
+    klik(driver, "persetujuan-privasi")
     klik_dan_tunggu(driver, "submit-report")
     lihat(driver, "Laporan berhasil dikirim.")
 

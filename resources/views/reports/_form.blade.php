@@ -3,7 +3,7 @@
     Dipakai untuk membuat dan mengubah laporan.
 --}}
 @php
-    $stepOfField = ['category_id' => 1, 'kronologi' => 1, 'bukti' => 2, 'bukti.*' => 2, 'terlapor_peran' => 3, 'terlapor_keterangan' => 3, 'mode_identitas' => 4];
+    $stepOfField = ['category_id' => 1, 'kronologi' => 1, 'bukti' => 2, 'bukti.*' => 2, 'terlapor_peran' => 3, 'terlapor_keterangan' => 3, 'mode_identitas' => 4, 'persetujuan_privasi' => 4];
     $initialStep = 1;
     foreach ($stepOfField as $field => $step) {
         if ($errors->has($field)) { $initialStep = $step; break; }
@@ -102,6 +102,22 @@
                 <x-icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" />
                 <p>Mode anonim menyembunyikan identitas Anda di dalam sistem, tetapi laporan tetap terhubung ke akun Anda agar Anda dapat memantau status dan menerima notifikasi. Jika memilih anonim, jangan tuliskan nama atau data pribadi Anda di kronologi dan bukti.</p>
             </div>
+
+            {{-- PBI-22: persetujuan Kebijakan Privasi, hanya saat membuat laporan baru. --}}
+            @unless ($report->exists)
+                <div class="mt-5 rounded-lg border border-gray-200 p-4" dusk="privacy-consent">
+                    <label class="flex items-start gap-3 text-sm text-gray-700">
+                        <input type="checkbox" name="persetujuan_privasi" value="1" class="mt-0.5 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                               @checked(old('persetujuan_privasi')) dusk="persetujuan-privasi">
+                        <span>
+                            Saya telah membaca dan menyetujui
+                            <a href="{{ route('kebijakan-privasi') }}" target="_blank" rel="noopener" class="font-semibold text-brand-700 underline" dusk="consent-privacy-link">Kebijakan Privasi</a>
+                            SafeCampus, termasuk cara data laporan saya disimpan, siapa yang dapat melihatnya, dan berapa lama data disimpan.
+                        </span>
+                    </label>
+                    @error('persetujuan_privasi')<p class="mt-2 text-xs font-medium text-red-600" dusk="error-persetujuan_privasi">{{ $message }}</p>@enderror
+                </div>
+            @endunless
         </x-card>
 
         {{-- Navigasi --}}

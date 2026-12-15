@@ -54,12 +54,14 @@ class ReportController extends Controller
         $data = $this->validated($request);
 
         $report = DB::transaction(function () use ($data, $request) {
-            $report = Report::create($data + [
+            $report = Report::forceCreate($data + [
                 'user_id' => $request->user()->id,
                 // Unit asal pelapor terisi otomatis dari profil, bukan dari input formulir.
                 'unit_id' => $request->user()->unit_id,
                 'kode_tiket' => TicketCode::generate(),
                 'status' => Report::STATUS_DIAJUKAN,
+                // Bukti bahwa pelapor menyetujui Kebijakan Privasi (PBI-22).
+                'persetujuan_privasi_at' => now(),
             ]);
 
             // Status awal dicatat oleh sistem.
@@ -149,9 +151,13 @@ class ReportController extends Controller
         abort_unless($report->user_id === $request->user()->id, 404);
     }
 
+    /**
+     * Data laporan yang sudah divalidasi.
+     * Persetujuan Kebijakan Privasi hanya wajib saat membuat laporan baru, tidak saat mengubah.
+     */
     private function validated(Request $request, ?Report $report = null): array
     {
-        return $request->validate([
+        $rules = [
             'category_id' => [
                 'required',
                 Rule::exists('categories', 'id')->where(fn ($query) => $query->where(function ($inner) use ($report) {
@@ -165,6 +171,18 @@ class ReportController extends Controller
             'terlapor_peran' => ['required', Rule::in(array_keys(Report::TERLAPOR_PERAN))],
             'terlapor_keterangan' => ['nullable', 'string', 'max:1000'],
             'mode_identitas' => ['required', Rule::in(array_keys(Report::MODES))],
+        ];
+
+        if (! $report) {
+            $rules['persetujuan_privasi'] = ['accepted'];
+        }
+
+        $data = $request->validate($rules, [
+            'persetujuan_privasi.accepted' => 'Anda harus menyetujui Kebijakan Privasi sebelum mengirim laporan.',
         ]);
+
+        unset($data['persetujuan_privasi']);
+
+        return $data;
     }
 }
