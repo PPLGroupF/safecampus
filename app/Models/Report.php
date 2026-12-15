@@ -85,6 +85,7 @@ class Report extends Model
         return [
             'kronologi' => 'encrypted',
             'terlapor_keterangan' => 'encrypted',
+            'dianonimkan_at' => 'datetime',
         ];
     }
 
@@ -226,6 +227,15 @@ class Report extends Model
     }
 
     /**
+     * Laporan yang sudah dianonimkan oleh kebijakan retensi data (PBI-21):
+     * tidak lagi terhubung ke akun pelapor dan isinya sudah dihapus.
+     */
+    public function isAnonymized(): bool
+    {
+        return $this->dianonimkan_at !== null;
+    }
+
+    /**
      * Identitas pelapor sesuai siapa yang melihat (penyamaran identitas).
      *
      * - Pelapor sendiri selalu melihat identitasnya.
@@ -237,6 +247,11 @@ class Report extends Model
      */
     public function pelaporUntuk(?User $viewer): array
     {
+        // Laporan yang sudah dianonimkan tidak lagi memiliki data pelapor sama sekali.
+        if ($this->isAnonymized()) {
+            return ['anonim' => true, 'nama' => 'Data pelapor telah dihapus', 'nim' => null, 'email' => null, 'unit' => null];
+        }
+
         $isOwner = $viewer && $viewer->id === $this->user_id;
         $canSeeIdentity = $isOwner || ($viewer?->isPetugas() && ! $this->isAnonymous());
 
