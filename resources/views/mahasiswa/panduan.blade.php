@@ -60,6 +60,9 @@
                     <li class="flex gap-2"><x-icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-green-600" /> Mendapat pendampingan sesuai kebutuhan.</li>
                     <li class="flex gap-2"><x-icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-green-600" /> Dilindungi dari tindakan balasan atas laporan.</li>
                 </ul>
+                <a href="{{ route('kebijakan-privasi') }}" class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline" dusk="privacy-link">
+                    <x-icon name="lock" class="h-4 w-4" /> Baca Kebijakan Privasi
+                </a>
             </x-card>
 
             <x-card title="Teridentifikasi atau Anonim?" dusk="guide-modes">

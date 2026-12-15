@@ -22,6 +22,7 @@ class ReportTest extends TestCase
             'terlapor_peran' => 'mahasiswa',
             'terlapor_keterangan' => 'Kakak tingkat',
             'mode_identitas' => 'teridentifikasi',
+            'persetujuan_privasi' => '1',
         ], $overrides);
     }
 

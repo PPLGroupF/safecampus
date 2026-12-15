@@ -25,6 +25,7 @@ def test_kronologi_terlalu_pendek_ditolak(driver, base_url):
     isi(driver, "kronologi", "Terlalu pendek")
     klik(driver, "step-4")
     klik(driver, "mode-teridentifikasi")
+    klik(driver, "persetujuan-privasi")
     klik_dan_tunggu(driver, "submit-report")
     assert "30" in teks(driver)  # pesan minimal 30 karakter
     assert "/laporan/buat" in driver.current_url
