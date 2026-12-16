@@ -18,3 +18,6 @@ Artisan::command('inspire', function () {
 
 // PBI-21: retensi data laporan, setiap hari pukul 01.00.
 Schedule::command('safecampus:retensi')->dailyAt('01:00');
+
+// PBI-23: tandai laporan yang belum ditangani lebih dari 3 hari, setiap jam.
+Schedule::command('safecampus:cek-terlambat')->hourly();
