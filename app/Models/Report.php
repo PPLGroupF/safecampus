@@ -46,6 +46,14 @@ class Report extends Model
         self::STATUS_DIBATALKAN => [],
     ];
 
+    /**
+     * Batas waktu penanganan (PBI-23): laporan berstatus Diajukan atau Dalam Verifikasi
+     * yang tidak diperbarui selama 3 hari ditandai terlambat.
+     */
+    public const BATAS_HARI_PENANGANAN = 3;
+
+    public const STATUS_BELUM_DITANGANI = [self::STATUS_DIAJUKAN, self::STATUS_DALAM_VERIFIKASI];
+
     public const MODE_TERIDENTIFIKASI = 'teridentifikasi';
     public const MODE_ANONIM = 'anonim';
 
@@ -86,6 +94,7 @@ class Report extends Model
             'kronologi' => 'encrypted',
             'terlapor_keterangan' => 'encrypted',
             'dianonimkan_at' => 'datetime',
+            'terlambat_at' => 'datetime',
         ];
     }
 
@@ -224,6 +233,20 @@ class Report extends Model
     public function isAnonymous(): bool
     {
         return $this->mode_identitas === self::MODE_ANONIM;
+    }
+
+    /**
+     * Laporan ditandai terlambat dan statusnya masih belum ditangani (PBI-23).
+     */
+    public function isTerlambat(): bool
+    {
+        return $this->terlambat_at !== null && in_array($this->status, self::STATUS_BELUM_DITANGANI, true);
+    }
+
+    /** Laporan yang sedang terlambat ditangani. */
+    public function scopeTerlambat(Builder $query): Builder
+    {
+        return $query->whereNotNull('terlambat_at')->whereIn('status', self::STATUS_BELUM_DITANGANI);
     }
 
     /**

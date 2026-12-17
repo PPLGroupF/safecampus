@@ -105,6 +105,24 @@ class NotifikasiLaporan
     }
 
     /**
+     * Laporan belum ditangani melewati batas waktu (PBI-23)
+     * → petugas penanggung jawab (atau semua petugas jika belum ditugaskan) dan semua admin aktif.
+     * Admin tidak dapat membuka isi laporan, sehingga notifikasi admin tidak memiliki tautan.
+     */
+    public static function terlambat(Report $report): void
+    {
+        $pesan = 'Laporan '.$report->kode_tiket.' belum ditangani lebih dari '.Report::BATAS_HARI_PENANGANAN.' hari.';
+
+        foreach (static::petugasUntuk($report) as $petugas) {
+            Notification::kirim($petugas, 'Laporan terlambat ditangani', $pesan, route('petugas.laporan.show', $report, false));
+        }
+
+        foreach (User::query()->active()->where('role', User::ROLE_ADMIN)->get() as $admin) {
+            Notification::kirim($admin, 'Laporan terlambat ditangani', $pesan);
+        }
+    }
+
+    /**
      * Penerima notifikasi di pihak Satgas: petugas penanggung jawab jika sudah ada,
      * jika belum, semua petugas aktif.
      *

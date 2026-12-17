@@ -22,10 +22,14 @@ class ReportStatus extends Model
 
     /**
      * Setiap perubahan status oleh petugas otomatis mengirim notifikasi ke pelapor.
+     * Perubahan status juga berarti laporan sudah ditangani, sehingga tanda terlambat dihapus (PBI-23).
      */
     protected static function booted(): void
     {
-        static::created(fn (ReportStatus $status) => NotifikasiLaporan::statusBerubah($status));
+        static::created(function (ReportStatus $status) {
+            Report::whereKey($status->report_id)->whereNotNull('terlambat_at')->toBase()->update(['terlambat_at' => null]);
+            NotifikasiLaporan::statusBerubah($status);
+        });
     }
 
     protected function casts(): array
