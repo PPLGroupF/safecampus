@@ -3,11 +3,12 @@
 
     <x-page-header title="Antrean Laporan" subtitle="Laporan yang masuk dan perlu ditindaklanjuti oleh Satgas PPKPT." />
 
-    <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" dusk="queue-stats">
+    <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5" dusk="queue-stats">
         <x-stat-card label="Laporan Baru" :value="$stats['diajukan'] ?? 0" icon="inbox" color="red" :href="route('petugas.antrean', ['status' => 'diajukan'])" dusk="stat-baru" />
         <x-stat-card label="Dalam Verifikasi" :value="$stats['dalam_verifikasi'] ?? 0" icon="clock" color="amber" :href="route('petugas.antrean', ['status' => 'dalam_verifikasi'])" />
         <x-stat-card label="Perlu Informasi" :value="$stats['perlu_informasi'] ?? 0" icon="chat" color="purple" :href="route('petugas.antrean', ['status' => 'perlu_informasi'])" />
         <x-stat-card label="Dalam Penanganan" :value="$stats['dalam_penanganan'] ?? 0" icon="shield" color="blue" :href="route('petugas.antrean', ['status' => 'dalam_penanganan'])" />
+        <x-stat-card label="Terlambat (> {{ \App\Models\Report::BATAS_HARI_PENANGANAN }} hari)" :value="$jumlahTerlambat" icon="warning" color="red" :href="route('petugas.antrean', ['terlambat' => 1])" dusk="stat-terlambat" />
     </div>
 
     @includeIf('petugas.partials.upcoming-schedules')
@@ -30,6 +31,10 @@
                     <option value="{{ $key }}" @selected(request('status') === $key)>{{ $status['label'] }}</option>
                 @endforeach
             </select>
+            <label class="flex items-center gap-2 whitespace-nowrap text-sm text-gray-700">
+                <input type="checkbox" name="terlambat" value="1" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500" @checked(request()->boolean('terlambat')) dusk="filter-terlambat">
+                Hanya terlambat
+            </label>
             <x-btn variant="secondary" dusk="apply-filter">Terapkan</x-btn>
         </form>
 
@@ -62,7 +67,14 @@
                                         {{ $pelapor['nama'] }}
                                     @endif
                                 </td>
-                                <td><x-badge :color="$report->statusColor()">{{ $report->statusLabel() }}</x-badge></td>
+                                <td>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <x-badge :color="$report->statusColor()">{{ $report->statusLabel() }}</x-badge>
+                                        @if ($report->isTerlambat())
+                                            <x-badge color="red" dusk="late-badge-{{ $report->id }}" title="Belum ditangani lebih dari {{ \App\Models\Report::BATAS_HARI_PENANGANAN }} hari">Terlambat</x-badge>
+                                        @endif
+                                    </div>
+                                </td>
                                 <td class="text-right">
                                     <x-btn variant="secondary" size="sm" :href="route('petugas.laporan.show', $report)" dusk="open-{{ $report->id }}">Lihat Detail</x-btn>
                                 </td>
