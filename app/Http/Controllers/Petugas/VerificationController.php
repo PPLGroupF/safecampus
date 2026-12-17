@@ -42,6 +42,8 @@ class VerificationController extends Controller
             )
             ->when($request->filled('category_id'), fn ($query) => $query->where('category_id', $request->category_id))
             ->when($request->filled('q'), fn ($query) => $query->where('kode_tiket', 'like', '%'.$request->q.'%'))
+            // PBI-23: hanya laporan yang belum ditangani lebih dari 3 hari.
+            ->when($request->boolean('terlambat'), fn ($query) => $query->terlambat())
             // Laporan paling lama menunggu ditampilkan lebih dulu.
             ->oldest()
             ->paginate(10)
@@ -50,6 +52,7 @@ class VerificationController extends Controller
         return view('petugas.antrean', [
             'reports' => $reports,
             'stats' => $stats,
+            'jumlahTerlambat' => (clone $base)->terlambat()->count(),
             'categories' => Category::orderBy('nama_kategori')->get(),
         ]);
     }
